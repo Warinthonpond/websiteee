@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Investment Simulator - ระบบจำลองการลงทุนหุ้น</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        @media (min-width: 1024px) {
+            html,body {overflow: hidden;}
+        }
+        body { font-family: 'Kanit', sans-serif; }
+        
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+    <header class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white py-10 shadow-md">
+        <div class="container mx-auto px-6 text-center">
+            <h1 class="text-4xl font-bold mb-2 tracking-wide">📉 Stock Investment Simulator</h1>
+            <p class="text-emerald-100 text-lg font-light">เมื่อคณิตศาสตร์มัธยมปลาย กลายเป็นพลังขับเคลื่อนพอร์ตการลงทุนในชีวิตจริง</p>
+        </div>
+    </header>
+    
+    <div id="mathModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden flex items-center justify-center z-50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-xl w-11/12 max-w-2xl p-6 relative animate-fade-in-up overflow-y-auto max-h-[90vh]">
+        
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-red-500 transition cursor-pointer">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            
+            <div class="flex items-center space-x-2 mb-4 border-b border-gray-100 pb-3">
+                <span class="text-2xl">🧮</span>
+                    <h3 class="text-xl font-bold text-gray-800">คณิตศาสตร์ผู้อยู่เบื้องหลังพอร์ตการลงทุน</h3>
+            </div>
+        
+            <div class="text-gray-700 space-y-5 text-sm">
+                <p>มูลค่าพอร์ตสุทธิในระบบนี้ จำลองมาจากหลักการ <strong>มูลค่าเงินตามเวลา (Time Value of Money)</strong> โดยแบ่งการทำงานออกเป็น 2 ส่วนหลักที่เติบโตไปพร้อมกัน:</p>
+            
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h4 class="font-bold text-emerald-700 mb-2">1. การเติบโตของ "เงินลงทุนเริ่มต้น" (Compound Interest)</h4>
+                    <p class="mb-2">เงินก้อนแรกที่คุณใส่เข้ามา จะถูกนำไปทบต้นด้วยสูตรลำดับเรขาคณิต:</p>
+                    <div class="bg-white p-2 rounded text-center border border-gray-100 font-mono text-emerald-600 font-semibold mb-2">
+                        FV = P(1 + i)<sup>n</sup>
+                    </div>
+                    <ul class="list-disc list-inside text-gray-600 text-xs">
+                        <li><strong>P</strong> = เงินลงทุนเริ่มต้น (Initial Principal)</li>
+                        <li><strong>i</strong> = อัตราดอกเบี้ยต่อเดือน (Rate / 12)</li>
+                        <li><strong>n</strong> = จำนวนเดือนทั้งหมด (Years × 12)</li>
+                    </ul>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h4 class="font-bold text-blue-700 mb-2">2. การเติบโตของ "เงินลงทุนรายเดือน" (Annuity Due)</h4>
+                    <p class="mb-2">การเติมเงินเท่าๆ กันทุกเดือน (DCA) เปรียบเสมือนการนำเงินต้นก้อนใหม่มาเริ่มทบต้นใหม่ทุกๆ เดือน ซึ่งคณิตศาสตร์จะใช้สูตรอนุกรมเรขาคณิต (Geometric Series) ในการหาผลรวม:</p>
+                    <div class="bg-white p-2 rounded text-center border border-gray-100 font-mono text-blue-600 font-semibold mb-2">
+                        FV = PMT × [ ((1 + i)<sup>n</sup> - 1) / i ] × (1 + i)
+                    </div>
+                    <ul class="list-disc list-inside text-gray-600 text-xs">
+                        <li><strong>PMT</strong> = เงินลงทุนรายเดือน (DCA)</li>
+                        <li>เงิน DCA จะถูกนำเข้าไปคำนวณตั้งแต่วันแรกของเดือน จึงต้องคูณ (1+i) ปิดท้าย</li>
+                    </ul>
+                </div>
+
+                <div class="bg-amber-50 p-4 rounded-lg border border-amber-100">
+                    <h4 class="font-bold text-amber-800 mb-1">💡 ลูปการคำนวณในระบบ (Algorithm)</h4>
+                    <p class="text-amber-700 text-xs">แทนที่จะใช้สูตรซับซ้อนโดยตรง ระบบจำลองการลงทุนนี้ใช้วิธีวนลูป (Loop) ทีละเดือน เพื่อสะท้อนความเป็นจริงมากที่สุด โดยใช้ตรรกะว่า:</p>
+                <p class="text-center font-semibold text-amber-800 mt-2 bg-white py-2 rounded">เดือนถัดไป = (ยอดปัจจุบัน + เงิน DCA ใหม่) × (1 + อัตราผลตอบแทนต่อเดือน)</p>
+                </div>
+            </div>
+        
+            <div class="mt-6 text-center">
+                <button onclick="closeModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg transition shadow-sm cursor-pointer">
+                ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>   
+
+    <main class="container mx-auto px-4 py-8 flex-grow max-w-6xl">
+        
+        <section class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-10">
+            <div class="flex items-center space-x-2 mb-6 border-b border-gray-100 pb-4">
+                <span class="text-2xl">🚀</span>
+                <h2 class="text-2xl font-bold text-gray-800">ระบบจำลองคำนวณผลตอบแทนดอกเบี้ยทบต้น</h2>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="space-y-4 bg-gray-50 p-5 rounded-xl border border-gray-200">
+                    <h3 class="text-md font-semibold text-gray-700 mb-3 uppercase tracking-wider">ปรับแต่งตัวแปรการลงทุน</h3>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">💰 เงินลงทุนเริ่มต้น (บาท)</label>
+                        <input type="number" id="initial" value="10000" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">💵 เงินลงทุนรายเดือน (DCA / บาท)</label>
+                        <input type="number" id="monthly" value="2000" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">📈 อัตราผลตอบแทนเฉลี่ย (% ต่อปี)</label>
+                        <input type="number" id="rate" value="8" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">⏳ ระยะเวลาการลงทุน (ปี)</label>
+                        <input type="number" id="years" value="10" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none transition">
+                    </div>
+                    
+                    <button onclick="calculateInvestment()" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg transition shadow-sm cursor-pointer">
+                        คำนวณผลลัพธ์ข้อมูล
+                    </button>
+                </div>
+
+                <div class="lg:col-span-2 flex flex-col justify-between">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <button type="button" onclick="openModal()" class="w-full bg-emerald-50 p-4 rounded-xl border border-emerald-100 text-center cursor-pointer hover:bg-emerald-100 active:bg-emerald-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-1">
+                            <p class="text-xs text-emerald-700 font-medium uppercase">มูลค่าพอร์ตสุทธิ</p>
+                            <p id="result-total" class="text-xl font-bold text-emerald-600 mt-1">0 บาท</p>
+                        </button>
+                        <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 text-center">
+                            <p class="text-xs text-blue-700 font-medium uppercase">เงินต้นสะสมทั้งหมด</p>
+                            <p id="result-principal" class="text-xl font-bold text-blue-600 mt-1">0 บาท</p>
+                        </div>
+                        <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 text-center">
+                            <p class="text-xs text-amber-700 font-medium uppercase">กำไรสุทธิที่ได้รับ</p>
+                            <p id="result-profit" class="text-xl font-bold text-amber-600 mt-1">0 บาท</p>
+                        </div>
+                    </div>
+                    
+                    <div class="relative h-64 bg-white p-2 rounded-xl border border-gray-100 shadow-inner flex-grow">
+                        <canvas id="growthChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        
+        
+    </main>
+
+
+
+    <script>
+        let growthChart;
+
+        function calculateInvestment() {
+            // Get values from input
+            const initial = parseFloat(document.getElementById('initial').value) || 0;
+            const monthly = parseFloat(document.getElementById('monthly').value) || 0;
+            const annualRate = parseFloat(document.getElementById('rate').value) || 0;
+            const years = parseInt(document.getElementById('years').value) || 0;
+
+            const monthlyRate = (annualRate / 100) / 12;
+            const totalMonths = years * 12;
+
+            let currentBalance = initial;
+            let totalPrincipal = initial;
+
+            let labels = ['เริ่มต้น'];
+            let principalData = [initial];
+            let balanceData = [initial];
+
+            // Loop through each month to compute compound interest
+            for (let month = 1; month <= totalMonths; month++) {
+                currentBalance = (currentBalance + monthly) * (1 + monthlyRate);
+                totalPrincipal += monthly;
+
+                // Push to graph dataset every year
+                if (month % 12 === 0) {
+                    labels.push(`ปีที่ ${month / 12}`);
+                    principalData.push(Math.round(totalPrincipal));
+                    balanceData.push(Math.round(currentBalance));
+                }
+            }
+
+            const netProfit = currentBalance - totalPrincipal;
+
+            // Render numeric results to UI
+            document.getElementById('result-total').innerText = Math.round(currentBalance).toLocaleString() + ' บาท';
+            document.getElementById('result-principal').innerText = Math.round(totalPrincipal).toLocaleString() + ' บาท';
+            document.getElementById('result-profit').innerText = Math.round(netProfit).toLocaleString() + ' บาท';
+
+            // Render Chart.js
+            if (growthChart) {
+                growthChart.destroy();
+            }
+
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            growthChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'มูลค่าพอร์ตสุทธิ (เงินต้น + ดอกเบี้ยทบต้น)',
+                            data: balanceData,
+                            borderColor: '#10B981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            tension: 0.2,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'เงินต้นสะสม',
+                            data: principalData,
+                            borderColor: '#6B7280',
+                            borderDash: [5, 5],
+                            fill: false,
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Kanit' } } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { font: { family: 'Kanit' } }
+                        },
+                        x: {
+                            ticks: { font: { family: 'Kanit' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Run calculation once on load
+        window.onload = function() {
+            calculateInvestment();
+        };
+
+        // ฟังก์ชันสำหรับเปิด Popup
+    function openModal() {
+        const modal = document.getElementById('mathModal');
+        modal.classList.remove('hidden');
+    }
+
+    // ฟังก์ชันสำหรับปิด Popup
+    function closeModal() {
+        const modal = document.getElementById('mathModal');
+        modal.classList.add('hidden');
+    }
+    </script>
+</body>
+</html>
